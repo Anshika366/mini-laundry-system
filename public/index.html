@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Laundry Admin</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 20px;
+        background: #f4f4f9;
+      }
+      .container {
+        max-width: 800px;
+        margin: auto;
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+      input,
+      select,
+      button {
+        padding: 10px;
+        margin: 5px 0;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      button {
+        background: #007bff;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+      .order-card {
+        border: 1px solid #ddd;
+        padding: 10px;
+        margin-top: 10px;
+        border-radius: 4px;
+      }
+      .dashboard {
+        display: flex;
+        justify-content: space-between;
+        background: #333;
+        color: white;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Laundry Dashboard</h2>
+      <div id="stats" class="dashboard"></div>
+
+      <h3>Create New Order</h3>
+      <input type="text" id="custName" placeholder="Customer Name" />
+      <input type="text" id="custPhone" placeholder="Phone Number" />
+      <select id="gType">
+        <option value="Shirt">Shirt ($10)</option>
+        <option value="Pants">Pants ($15)</option>
+        <option value="Saree">Saree ($40)</option>
+        <option value="Suit">Suit ($50)</option>
+      </select>
+      <input type="number" id="gQty" placeholder="Quantity" value="1" />
+      <button onclick="createOrder()">Add Order</button>
+
+      <h3>Active Orders</h3>
+      <div id="orderList"></div>
+    </div>
+
+    <script>
+      async function loadData() {
+        const dRes = await fetch("/api/dashboard");
+        const stats = await dRes.json();
+        document.getElementById("stats").innerHTML = `
+                <div>Total Orders: ${stats.totalOrders}</div>
+                <div>Revenue: $${stats.totalRevenue}</div>
+            `;
+
+        const oRes = await fetch("/api/orders");
+        const orders = await oRes.json();
+        const list = document.getElementById("orderList");
+        list.innerHTML = "";
+        orders.forEach((o) => {
+          list.innerHTML += `
+                    <div class="order-card">
+                        <strong>${o.customerName}</strong> (${o.phone})<br>
+                        Status: <b>${o.status}</b> | Total: $${o.totalBill}<br>
+                        <button style="width:auto; padding:5px; margin-top:5px; background:#28a745" onclick="updateStatus('${o.id}', 'READY')">Mark Ready</button>
+                        <button style="width:auto; padding:5px; margin-top:5px; background:#dc3545" onclick="updateStatus('${o.id}', 'DELIVERED')">Mark Delivered</button>
+                    </div>
+                `;
+        });
+      }
+
+      async function createOrder() {
+        const data = {
+          customerName: document.getElementById("custName").value,
+          phone: document.getElementById("custPhone").value,
+          garments: [
+            {
+              type: document.getElementById("gType").value,
+              quantity: parseInt(document.getElementById("gQty").value),
+            },
+          ],
+        };
+        await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        loadData();
+      }
+
+      async function updateStatus(id, status) {
+        await fetch(`/api/orders/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        loadData();
+      }
+
+      loadData();
+    </script>
+  </body>
+</html>
